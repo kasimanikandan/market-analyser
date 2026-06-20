@@ -1,0 +1,63 @@
+# Celery analysis workers + beat scheduler. Workers autoscale on broker queue
+# depth via KEDA (see keda-scaledobject.yaml).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: celery-worker
+  labels: { app: market-analyser, component: worker }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: market-analyser, component: worker }
+  template:
+    metadata:
+      labels: { app: market-analyser, component: worker }
+    spec:
+      serviceAccountName: market-analyser
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: worker
+          image: market-analyser/backend:latest
+          command: ["celery", "-A", "app.tasks.celery_app", "worker", "--loglevel=info", "--concurrency=4"]
+          envFrom:
+            - secretRef: { name: market-analyser-secrets }
+          env:
+            - name: ENVIRONMENT
+              value: production
+            - name: CLAUDE_MODEL
+              value: claude-opus-4-8
+            - name: MCP_SERVER_URL          # connect to the shared MCP tier (HTTP)
+              value: http://mcp-server:8090
+          resources:
+            requests: { cpu: "500m", memory: 1Gi }
+            limits:   { cpu: "2",    memory: 2Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: celery-beat
+  labels: { app: market-analyser, component: beat }
+spec:
+  replicas: 1               # single scheduler (RedBeat lock prevents duplicates)
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: market-analyser, component: beat }
+  template:
+    metadata:
+      labels: { app: market-analyser, component: beat }
+    spec:
+      serviceAccountName: market-analyser
+      containers:
+        - name: beat
+          image: market-analyser/backend:latest
+          command: ["celery", "-A", "app.tasks.celery_app", "beat", "--loglevel=info", "--scheduler", "redbeat.RedBeatScheduler"]
+          envFrom:
+            - secretRef: { name: market-analyser-secrets }
+          resources:
+            requests: { cpu: "100m", memory: 256Mi }
+            limits:   { cpu: "500m", memory: 512Mi }

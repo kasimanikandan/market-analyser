@@ -1,0 +1,61 @@
+# ── Web framework ───────────────────────────────────────────────
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+gunicorn==23.0.0
+python-multipart==0.0.20
+
+# ── Settings & validation ───────────────────────────────────────
+pydantic==2.10.4
+pydantic-settings==2.7.1
+email-validator==2.2.0
+
+# ── Database (PostgreSQL / TimescaleDB) ─────────────────────────
+sqlalchemy[asyncio]==2.0.36
+asyncpg==0.30.0
+alembic==1.14.0
+greenlet==3.1.1
+
+# ── Document store + cache ──────────────────────────────────────
+motor==3.6.0
+redis==5.2.1
+
+# ── Task queue & scheduling ─────────────────────────────────────
+celery==5.4.0
+celery-redbeat==2.2.0
+
+# ── Security / auth ─────────────────────────────────────────────
+python-jose[cryptography]==3.3.0
+bcrypt==4.2.1
+cryptography==44.0.0
+
+# ── AI + MCP ────────────────────────────────────────────────────
+anthropic[mcp]==0.42.0
+mcp==1.2.0
+# Additional LLM providers (imported lazily per user preference)
+openai>=1.54.0
+google-generativeai>=0.8.3
+groq>=0.11.0
+
+# ── HTTP / external APIs ────────────────────────────────────────
+httpx==0.28.1
+tenacity==9.0.0
+
+# ── Market data / analysis ──────────────────────────────────────
+# Indicators are implemented in pure numpy (app/market/indicators.py); no
+# pandas-ta dependency. pandas is pulled transitively by yfinance.
+numpy==2.2.1
+yfinance==0.2.51
+
+# ── Notifications ───────────────────────────────────────────────
+sendgrid==6.11.0
+firebase-admin==6.6.0
+pywebpush==2.0.0
+jinja2==3.1.5
+
+# ── Observability ───────────────────────────────────────────────
+structlog==24.4.0
+prometheus-client==0.21.1
+sentry-sdk[fastapi]==2.19.2
+
+# ── Utilities ───────────────────────────────────────────────────
+python-ulid==3.0.0

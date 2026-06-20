@@ -1,0 +1,64 @@
+name: market-analyser-test
+
+# Local + CI test runner. The unit/integration suite uses in-memory SQLite and
+# a fake Redis, so it needs no external services — `docker compose -f
+# docker-compose.test.yml run --rm tests` is fully self-contained.
+#
+# The optional `integration-db` profile spins up real Postgres/Redis/Mongo for
+# tests that target live services (e.g. migration smoke tests).
+
+services:
+  tests:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.test
+    environment:
+      SECRET_KEY: "test-secret-key-that-is-long-enough-1234567890"
+      ENVIRONMENT: "development"
+      DATABASE_URL: "sqlite+aiosqlite:///:memory:"
+    command: ["pytest", "-p", "no:cacheprovider", "-q"]
+
+  # Real services for live-integration / migration tests (opt-in).
+  postgres-test:
+    image: timescale/timescaledb:2.17.2-pg16
+    profiles: ["integration-db"]
+    environment:
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: test
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U test"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis-test:
+    image: redis:7.4-alpine
+    profiles: ["integration-db"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mongo-test:
+    image: mongo:7.0
+    profiles: ["integration-db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate-test:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    profiles: ["integration-db"]
+    environment:
+      SECRET_KEY: "test-secret-key-that-is-long-enough-1234567890"
+      DATABASE_URL: "postgresql+asyncpg://test:test@postgres-test:5432/test"
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+    command: ["alembic", "upgrade", "head"]

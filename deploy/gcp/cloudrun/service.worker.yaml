@@ -1,0 +1,55 @@
+# Cloud Run service: analysis worker (receives Cloud Tasks / Pub/Sub push).
+# Runs the analysis pipeline; spawns the MCP server in-process (stdio) per run.
+# CPU is always allocated (--no-cpu-throttling) so long Claude calls aren't paused.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: market-analyser-worker
+  labels:
+    app: market-analyser
+    component: worker
+  annotations:
+    run.googleapis.com/ingress: internal   # only reachable from Cloud Tasks/Pub/Sub + LB
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "1"
+        autoscaling.knative.dev/maxScale: "50"
+        run.googleapis.com/cpu-throttling: "false"
+        run.googleapis.com/vpc-access-egress: private-ranges-only
+        run.googleapis.com/network-interfaces: '[{"network":"market-analyser-vpc","subnetwork":"run-subnet"}]'
+    spec:
+      serviceAccountName: market-analyser-worker@PROJECT_ID.iam.gserviceaccount.com
+      containerConcurrency: 4
+      timeoutSeconds: 1800          # up to 30 min for a full analysis run
+      containers:
+        - image: REGION-docker.pkg.dev/PROJECT_ID/market-analyser/backend:IMAGE_TAG
+          command: ["uvicorn", "app.worker_http:app", "--host", "0.0.0.0", "--port", "8080"]
+          ports:
+            - containerPort: 8080
+          resources:
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          env:
+            - name: ENVIRONMENT
+              value: production
+            - name: CLAUDE_MODEL
+              value: claude-opus-4-8
+            - name: SECRET_KEY
+              valueFrom: { secretKeyRef: { name: secret-key, key: latest } }
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: database-url, key: latest } }
+            - name: REDIS_URL
+              valueFrom: { secretKeyRef: { name: redis-url, key: latest } }
+            - name: MONGODB_URL
+              valueFrom: { secretKeyRef: { name: mongodb-url, key: latest } }
+            - name: ANTHROPIC_API_KEY
+              valueFrom: { secretKeyRef: { name: anthropic-api-key, key: latest } }
+            - name: ALPHA_VANTAGE_API_KEY
+              valueFrom: { secretKeyRef: { name: alpha-vantage-api-key, key: latest } }
+            - name: SENDGRID_API_KEY
+              valueFrom: { secretKeyRef: { name: sendgrid-api-key, key: latest } }
+            - name: FIREBASE_CREDENTIALS
+              valueFrom: { secretKeyRef: { name: firebase-credentials, key: latest } }

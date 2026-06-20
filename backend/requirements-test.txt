@@ -1,0 +1,38 @@
+# Lightweight dependency set for fast local test images and CI.
+# Excludes heavy/optional libs (pandas-ta, yfinance, firebase, sendgrid,
+# anthropic, mcp) that the test suite imports lazily or not at all — keeping
+# the test container quick to build. The full set lives in requirements.txt.
+
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+pydantic-settings==2.7.1
+email-validator==2.2.0
+
+sqlalchemy[asyncio]==2.0.36
+aiosqlite==0.20.0
+greenlet==3.1.1
+
+motor==3.6.0
+redis==5.2.1
+
+python-jose[cryptography]==3.3.0
+bcrypt==4.2.1
+cryptography==44.0.0
+
+numpy==2.2.1
+
+structlog==24.4.0
+python-ulid==3.0.0
+
+# Test tooling
+pytest==8.3.4
+pytest-asyncio==0.25.2
+pytest-cov==6.0.0
+httpx==0.28.1
+fakeredis==2.26.1
+
+# Lint / type / security (used by `make` targets in CI)
+ruff==0.8.6
+mypy==1.14.1
+bandit==1.8.0

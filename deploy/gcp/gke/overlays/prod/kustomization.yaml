@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Production overlay. CI patches the image tags to the built commit SHA:
+#   kustomize edit set image \
+#     market-analyser/backend=REGION-docker.pkg.dev/PROJECT/market-analyser/backend:$SHA
+#   kubectl apply -k deploy/gcp/gke/overlays/prod
+
+resources:
+  - ../../base
+
+# Bump production baselines (more replicas than the base defaults).
+patches:
+  - target: { kind: Deployment, name: api }
+    patch: |
+      - op: replace
+        path: /spec/replicas
+        value: 5
+  - target: { kind: Deployment, name: celery-worker }
+    patch: |
+      - op: replace
+        path: /spec/replicas
+        value: 4

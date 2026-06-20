@@ -1,0 +1,62 @@
+# MCP market-data server as its own horizontally-scaled tier (streamable-HTTP
+# transport). The worker fleet connects to this Service instead of spawning a
+# per-run stdio subprocess, so warm DB connections are reused across runs.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-server
+  labels: { app: market-analyser, component: mcp }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: market-analyser, component: mcp }
+  template:
+    metadata:
+      labels: { app: market-analyser, component: mcp }
+    spec:
+      serviceAccountName: market-analyser
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: mcp
+          image: market-analyser/backend:latest
+          command: ["python", "-m", "app.mcp.server_http"]
+          ports:
+            - containerPort: 8090
+          envFrom:
+            - secretRef: { name: market-analyser-secrets }
+          resources:
+            requests: { cpu: "250m", memory: 512Mi }
+            limits:   { cpu: "1",    memory: 1Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-server
+  labels: { app: market-analyser, component: mcp }
+spec:
+  selector: { app: market-analyser, component: mcp }
+  ports:
+    - port: 8090
+      targetPort: 8090
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: mcp-server
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: mcp-server
+  minReplicas: 2
+  maxReplicas: 12
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }

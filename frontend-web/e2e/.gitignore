@@ -1,0 +1,6 @@
+# Playwright auth states — contain session cookies/tokens and must not be committed.
+.auth/
+
+# Test result artifacts
+test-results/
+playwright-report/

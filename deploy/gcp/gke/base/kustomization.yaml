@@ -1,0 +1,26 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: market-analyser
+
+commonLabels:
+  app.kubernetes.io/part-of: market-analyser
+
+resources:
+  - namespace.yaml
+  - serviceaccount.yaml
+  - external-secrets.yaml
+  - api-deployment.yaml
+  - mcp-deployment.yaml
+  - worker-deployment.yaml
+  - keda-scaledobject.yaml
+  - web-deployment.yaml
+  - ingress.yaml
+
+images:
+  - name: market-analyser/backend
+    newName: REGION-docker.pkg.dev/PROJECT_ID/market-analyser/backend
+    newTag: latest
+  - name: market-analyser/web
+    newName: REGION-docker.pkg.dev/PROJECT_ID/market-analyser/web
+    newTag: latest

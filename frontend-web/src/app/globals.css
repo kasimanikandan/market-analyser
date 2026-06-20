@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+:root {
+  --background: #0F172A;
+  --surface: #1E293B;
+  --border: #334155;
+}
+
+* { box-sizing: border-box; }
+body {
+  background-color: var(--background);
+  color: #F1F5F9;
+  font-family: 'Inter', system-ui, sans-serif;
+  min-height: 100vh;
+}
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #0F172A; }
+::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }

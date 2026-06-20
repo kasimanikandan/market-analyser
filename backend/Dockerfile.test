@@ -1,0 +1,25 @@
+# Lightweight image for running the backend test suite locally and in CI.
+# Builds fast (slim dependency set) and runs pytest by default.
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements-test.txt .
+RUN pip install -r requirements-test.txt
+
+COPY . .
+
+# Test-time configuration (overridable by compose / CI).
+ENV SECRET_KEY=test-secret-key-that-is-long-enough-1234567890 \
+    ENVIRONMENT=development \
+    DATABASE_URL=sqlite+aiosqlite:///:memory:
+
+CMD ["pytest", "-p", "no:cacheprovider", "--cov=app", "--cov-report=term-missing"]

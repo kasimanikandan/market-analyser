@@ -1,0 +1,53 @@
+# External HTTPS load balancer (GCE Ingress) with a Google-managed certificate
+# and Cloud Armor WAF. Routes web + API + WebSocket traffic.
+apiVersion: networking.gke.io/v1
+kind: ManagedCertificate
+metadata:
+  name: market-analyser-cert
+spec:
+  domains:
+    - app.marketanalyser.example
+    - api.marketanalyser.example
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: market-analyser
+  annotations:
+    kubernetes.io/ingress.class: "gce"
+    networking.gke.io/managed-certificates: "market-analyser-cert"
+    kubernetes.io/ingress.allow-http: "false"
+    # Cloud Armor security policy (defined in Terraform).
+    cloud.google.com/backend-config: '{"default": "market-analyser-backendconfig"}'
+spec:
+  rules:
+    - host: api.marketanalyser.example
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port: { number: 80 }
+    - host: app.marketanalyser.example
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port: { number: 80 }
+---
+apiVersion: cloud.google.com/v1
+kind: BackendConfig
+metadata:
+  name: market-analyser-backendconfig
+spec:
+  securityPolicy:
+    name: market-analyser-armor       # Cloud Armor policy from Terraform
+  timeoutSec: 120
+  healthCheck:
+    requestPath: /health
+    port: 8000

@@ -1,0 +1,20 @@
+# KEDA scales Celery workers on Redis broker queue depth so capacity tracks the
+# 08:00 analysis burst. Requires KEDA installed in the cluster.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: celery-worker-scaler
+spec:
+  scaleTargetRef:
+    name: celery-worker
+  minReplicaCount: 2
+  maxReplicaCount: 50
+  cooldownPeriod: 120
+  pollingInterval: 15
+  triggers:
+    - type: redis
+      metadata:
+        addressFromEnv: REDIS_HOST_PORT     # e.g. 10.0.0.3:6379 (Memorystore)
+        listName: celery                    # default Celery broker list
+        listLength: "20"                    # ~20 queued tasks per worker
+        databaseIndex: "1"

@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "MarketAI",
+    "slug": "market-analyser-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "marketai",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0F172A",
+    "ios": { "supportsTablet": true, "bundleIdentifier": "com.marketai.app" },
+    "android": { "adaptiveIcon": { "foregroundImage": "./assets/icon.png", "backgroundColor": "#0F172A" }, "package": "com.marketai.app" },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      ["expo-notifications", { "icon": "./assets/notification-icon.png", "color": "#0EA5E9" }]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "your-eas-project-id"
+      }
+    }
+  }
+}

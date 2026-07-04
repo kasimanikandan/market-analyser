@@ -1,0 +1,43 @@
+# Cloud Run service: Next.js web frontend.
+# NEXT_PUBLIC_API_URL must be baked into the image at build time (see Dockerfile ARG).
+# Pass it via: gcloud builds submit --substitutions=_NEXT_PUBLIC_API_URL=https://api.market.nxtgen.digital
+# Ingress is restricted to the load balancer only — no direct *.run.app access.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: market-analyser-web
+  labels:
+    app: market-analyser
+    component: web
+  annotations:
+    run.googleapis.com/ingress: internal-and-cloud-load-balancing
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "1"
+        autoscaling.knative.dev/maxScale: "10"
+    spec:
+      serviceAccountName: market-analyser-web@PROJECT_ID.iam.gserviceaccount.com
+      containerConcurrency: 80
+      timeoutSeconds: 60
+      containers:
+        - image: REGION-docker.pkg.dev/PROJECT_ID/market-analyser/frontend-web:IMAGE_TAG
+          ports:
+            - containerPort: 3000
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: NEXT_TELEMETRY_DISABLED
+              value: "1"
+          startupProbe:
+            httpGet: { path: /, port: 3000 }
+            failureThreshold: 10
+            periodSeconds: 3
+          livenessProbe:
+            httpGet: { path: /, port: 3000 }
+            periodSeconds: 30

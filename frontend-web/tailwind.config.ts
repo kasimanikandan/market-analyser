@@ -17,6 +17,15 @@ const config: Config = {
         'text-muted': '#94A3B8',
       },
       fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+      keyframes: {
+        slide: {
+          '0%': { transform: 'translateX(-100%)' },
+          '100%': { transform: 'translateX(400%)' },
+        },
+      },
+      animation: {
+        slide: 'slide 1.5s ease-in-out infinite',
+      },
     },
   },
   plugins: [],

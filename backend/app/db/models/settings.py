@@ -45,11 +45,14 @@ class UserSettings(Base):
     risk_tolerance: Mapped[str] = mapped_column(String, nullable=False, default="Moderate")
     confidence_threshold: Mapped[int] = mapped_column(Integer, nullable=False, default=60)
     expertise_level: Mapped[str] = mapped_column(String, nullable=False, default="Intermediate")
+    data_lookback_days: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
     # Notification channels
     notify_email: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     notify_mobile_push: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     notify_web_push: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    notify_sms: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    phone_number: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
 
     # LLM provider preference
     llm_provider: Mapped[str] = mapped_column(String, nullable=False, default="anthropic")

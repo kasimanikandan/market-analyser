@@ -15,6 +15,8 @@ export default function SettingsScreen() {
   const [markets, setMarkets] = useState<string[]>([])
   const [notifyEmail, setNotifyEmail] = useState(true)
   const [notifyPush, setNotifyPush] = useState(true)
+  const [notifySms, setNotifySms] = useState(false)
+  const [phoneNumber, setPhoneNumber] = useState('')
   const [scheduleEnabled, setScheduleEnabled] = useState(true)
   const [riskTolerance, setRiskTolerance] = useState<'Conservative' | 'Moderate' | 'Aggressive'>('Moderate')
   const [llmProvider, setLlmProvider] = useState<LLMProviderName>('anthropic')
@@ -26,7 +28,9 @@ export default function SettingsScreen() {
     if (settings) {
       setMarkets(settings.markets ?? ['NSE'])
       setNotifyEmail(settings.notify_email)
-      setNotifyPush(settings.notify_push)
+      setNotifyPush(settings.notify_mobile_push)
+      setNotifySms(settings.notify_sms ?? false)
+      setPhoneNumber(settings.phone_number ?? '')
       setScheduleEnabled(settings.schedule_enabled)
       setRiskTolerance(settings.risk_tolerance)
       setLlmProvider(settings.llm_provider ?? 'anthropic')
@@ -49,7 +53,9 @@ export default function SettingsScreen() {
     updateSettings({
       markets,
       notify_email: notifyEmail,
-      notify_push: notifyPush,
+      notify_mobile_push: notifyPush,
+      notify_sms: notifySms,
+      phone_number: phoneNumber.trim() || null,
       schedule_enabled: scheduleEnabled,
       risk_tolerance: riskTolerance,
       llm_provider: llmProvider,
@@ -216,6 +222,26 @@ export default function SettingsScreen() {
             <Text style={styles.rowLabel}>Push notifications</Text>
             <Switch value={notifyPush} onValueChange={setNotifyPush} trackColor={{ true: '#0EA5E9' }} />
           </View>
+          <View style={styles.row}>
+            <Text style={styles.rowLabel}>SMS</Text>
+            <Switch value={notifySms} onValueChange={setNotifySms} trackColor={{ true: '#0EA5E9' }} />
+          </View>
+          {notifySms && (
+            <View style={{ marginTop: 8 }}>
+              <Text style={[styles.rowLabel, { marginBottom: 4 }]}>Phone number</Text>
+              <TextInput
+                style={styles.keyInput}
+                placeholder="+14155552671"
+                placeholderTextColor="#64748B"
+                value={phoneNumber}
+                onChangeText={setPhoneNumber}
+                keyboardType="phone-pad"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              <Text style={styles.keyHint}>E.164 format — include country code, e.g. +91 for India.</Text>
+            </View>
+          )}
         </View>
 
         {/* Save */}

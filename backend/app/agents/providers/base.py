@@ -136,6 +136,7 @@ class LLMProvider(ABC):
         user_id: str | None = None,
         risk_tolerance: str = "Moderate",
         expertise_level: str = "Intermediate",
+        data_lookback_days: int = 1,
     ) -> tuple[AnalysisResult, RunMetadata]:
         ...
 

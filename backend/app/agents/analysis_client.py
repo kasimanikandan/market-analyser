@@ -17,6 +17,7 @@ async def run_analysis(
     user_id: str | None = None,
     risk_tolerance: str = "Moderate",
     expertise_level: str = "Intermediate",
+    data_lookback_days: int = 1,
     provider_name: str = "anthropic",
     model: str = "claude-opus-4-8",
     user_api_key: str | None = None,
@@ -29,4 +30,5 @@ async def run_analysis(
         user_id=user_id,
         risk_tolerance=risk_tolerance,
         expertise_level=expertise_level,
+        data_lookback_days=data_lookback_days,
     )

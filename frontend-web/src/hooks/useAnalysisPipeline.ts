@@ -14,7 +14,7 @@ const INITIAL_STEPS: PipelineStep[] = [
   { name: 'Report Generation', status: 'pending' },
 ]
 
-export function useAnalysisPipeline(runId?: string) {
+export function useAnalysisPipeline(runId?: string, onComplete?: () => void) {
   const [steps, setSteps] = useState<PipelineStep[]>(INITIAL_STEPS)
   const [connected, setConnected] = useState(false)
 
@@ -32,10 +32,12 @@ export function useAnalysisPipeline(runId?: string) {
             s.name === event.step ? { ...s, status: (event.status as PipelineStep['status']) ?? s.status } : s
           )
         )
+      } else if (event.type === 'run_complete') {
+        onComplete?.()
       }
     }
     return () => ws.close()
-  }, [runId])
+  }, [runId, onComplete])
 
   const reset = useCallback(() => setSteps(INITIAL_STEPS), [])
   return { steps, connected, reset }

@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, Response, status
 from pydantic import BaseModel
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -38,17 +37,13 @@ class UnregisterTokenRequest(BaseModel):
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
 
-@router.post("/device-token", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/device-token", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def register_device_token(
     payload: RegisterTokenRequest,
     user: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> None:
+) -> Response:
     """Register (upsert) an FCM device token for the authenticated user."""
-    # Try to find an existing row for (user_id, fcm_token) and update it;
-    # otherwise insert a new one. We fall back to a plain select+insert because
-    # SQLite (used in tests) does not support ON CONFLICT DO UPDATE via
-    # sqlalchemy dialects consistently — real Postgres uses pg_insert.
     existing = await db.scalar(
         select(DevicePushToken).where(
             DevicePushToken.user_id == user.user_id,
@@ -73,14 +68,15 @@ async def register_device_token(
         user_id=user.user_id,
         platform=payload.platform,
     )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.delete("/device-token", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/device-token", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def unregister_device_token(
     payload: UnregisterTokenRequest,
     user: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> None:
+) -> Response:
     """Unregister an FCM device token for the authenticated user."""
     await db.execute(
         delete(DevicePushToken).where(
@@ -89,6 +85,7 @@ async def unregister_device_token(
         )
     )
     log.info("device_token_unregistered", user_id=user.user_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/vapid-key")
@@ -103,17 +100,13 @@ class WebPushSubscription(BaseModel):
     device_name: str | None = None
 
 
-@router.post("/web-push/subscribe", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/web-push/subscribe", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def web_push_subscribe(
     payload: WebPushSubscription,
     user: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> None:
-    """Store a web push subscription as a device token entry (platform='web').
-
-    The endpoint URL is used as the FCM token placeholder so it can be stored
-    in the shared device_push_tokens table and looked up later.
-    """
+) -> Response:
+    """Store a web push subscription as a device token entry (platform='web')."""
     endpoint = payload.endpoint
     existing = await db.scalar(
         select(DevicePushToken).where(
@@ -134,3 +127,4 @@ async def web_push_subscribe(
             )
         )
     log.info("web_push_subscribed", user_id=user.user_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

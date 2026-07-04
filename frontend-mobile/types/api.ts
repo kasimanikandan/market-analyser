@@ -73,8 +73,10 @@ export interface UserSettings {
   confidence_threshold: number
   expertise_level: string
   notify_email: boolean
-  notify_push: boolean
+  notify_mobile_push: boolean
   notify_web_push: boolean
+  notify_sms: boolean
+  phone_number: string | null
   llm_provider: LLMProviderName
   llm_model: string
   llm_api_key_set: boolean

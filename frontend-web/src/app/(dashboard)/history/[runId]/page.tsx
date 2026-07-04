@@ -1,5 +1,4 @@
 'use client'
-import { use } from 'react'
 import { useRouter } from 'next/navigation'
 import { format } from 'date-fns'
 import { ArrowLeft, CheckCircle, XCircle, Clock, Loader2, BarChart3 } from 'lucide-react'
@@ -25,11 +24,11 @@ const statusBadge = {
 }
 
 interface PageProps {
-  params: Promise<{ runId: string }>
+  params: { runId: string }
 }
 
 export default function RunDetailPage({ params }: PageProps) {
-  const { runId } = use(params)
+  const { runId } = params
   const router = useRouter()
   const { data: run, isLoading } = useAnalysisById(runId)
 

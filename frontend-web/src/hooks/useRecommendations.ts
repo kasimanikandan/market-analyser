@@ -5,8 +5,13 @@ export function useLatestAnalysis(exchange?: string) {
   return useQuery({
     queryKey: ['analysis', 'latest', exchange],
     queryFn: () => apiClient.analysis.getLatest(exchange),
-    staleTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: false,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) => {
+      if (query.state.error) return false
+      const status = (query.state.data as { status?: string } | undefined)?.status
+      return status === 'pending' || status === 'running' ? 3000 : false
+    },
   })
 }
 

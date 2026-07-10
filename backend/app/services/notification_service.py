@@ -73,6 +73,29 @@ async def _send_email(to_email: str, subject: str, html_body: str) -> None:
         log.warning("email_send_failed", to=to_email, error=str(exc))
 
 
+# ── SMS (Twilio) ─────────────────────────────────────────────────────────────
+
+
+async def _send_sms(to_number: str, body: str) -> None:
+    if not (settings.TWILIO_ACCOUNT_SID and settings.TWILIO_AUTH_TOKEN and settings.TWILIO_FROM_NUMBER):
+        log.debug("twilio_not_configured_skipping_sms")
+        return
+    try:
+        import asyncio  # noqa: PLC0415
+        from twilio.rest import Client  # noqa: PLC0415
+
+        client = Client(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN)
+        msg = await asyncio.to_thread(
+            client.messages.create,
+            body=body,
+            from_=settings.TWILIO_FROM_NUMBER,
+            to=to_number,
+        )
+        log.info("sms_sent", sid=msg.sid)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("sms_send_failed", error=str(exc))
+
+
 # ── FCM push (Firebase Admin) ─────────────────────────────────────────────────
 
 async def _send_fcm_push(
@@ -180,9 +203,11 @@ async def send_analysis_notifications(
     from datetime import date  # noqa: PLC0415
 
     notify_email = getattr(user_settings, "notify_email", False)
-    notify_push = getattr(user_settings, "notify_push", False)
+    notify_mobile_push = getattr(user_settings, "notify_mobile_push", False)
+    notify_sms = getattr(user_settings, "notify_sms", False)
+    phone_number = getattr(user_settings, "phone_number", None)
 
-    if not notify_email and not notify_push:
+    if not notify_email and not notify_mobile_push and not notify_sms:
         return
 
     async with AsyncSessionLocal() as db:
@@ -209,7 +234,7 @@ async def send_analysis_notifications(
         subject = f"MarketAI: {exchange} — {len(top_10)} recommendations ({analysis_date})"
         await _send_email(email, subject, html)
 
-    if notify_push and top_buy:
+    if notify_mobile_push and top_buy:
         ticker = top_buy.get("ticker", "")
         action = top_buy.get("action", "")
         confidence = top_buy.get("confidence", 0)
@@ -229,3 +254,14 @@ async def send_analysis_notifications(
             body=f"Top pick: {ticker} — {action} ({confidence}% confidence). Tap to view.",
             data=push_data,
         )
+
+    if notify_sms and phone_number and top_buy:
+        ticker = top_buy.get("ticker", "")
+        action = top_buy.get("action", "")
+        confidence = top_buy.get("confidence", 0)
+        sms_body = (
+            f"MarketAI | {exchange} analysis ready ({analysis_date})\n"
+            f"Top pick: {ticker} — {action} ({confidence}% confidence)\n"
+            f"View full report in the app."
+        )
+        await _send_sms(phone_number, sms_body)

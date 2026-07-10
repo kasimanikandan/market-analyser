@@ -44,6 +44,7 @@ async def _execute_analysis(run_id: str, user_id: str, exchange: str) -> None:
     from app.market.universe import seed_universe
     from app.services.notification_service import send_analysis_notifications
 
+    # ── Transaction 1: mark running + load settings (commit immediately so UI sees it) ──
     async with AsyncSessionLocal() as db:
         run: AnalysisRun | None = await db.get(AnalysisRun, run_id)
         if not run:
@@ -51,19 +52,18 @@ async def _execute_analysis(run_id: str, user_id: str, exchange: str) -> None:
             return
 
         run.status = "running"
-        await db.flush()
+        await db.commit()
         await _publish(run_id, {"type": "step_update", "step": "Market Status Check", "status": "running"})
 
-        # Load user settings.
         user_settings = (
             await db.execute(select(UserSettings).where(UserSettings.user_id == user_id))
         ).scalar_one_or_none()
         risk_tolerance = user_settings.risk_tolerance if user_settings else "Moderate"
         expertise_level = user_settings.expertise_level if user_settings else "Intermediate"
+        data_lookback_days = user_settings.data_lookback_days if user_settings else 1
         llm_provider = user_settings.llm_provider if user_settings else "anthropic"
         llm_model = user_settings.llm_model if user_settings else cfg.CLAUDE_MODEL
 
-        # Decrypt user's personal API key (if set), else fall back to platform key.
         user_api_key: str | None = None
         if user_settings and user_settings.llm_api_key_encrypted:
             try:
@@ -72,14 +72,19 @@ async def _execute_analysis(run_id: str, user_id: str, exchange: str) -> None:
             except Exception:  # noqa: BLE001
                 pass
 
-        # Determine currency for this exchange.
         exc_meta = get_exchange(exchange)
         currency = exc_meta.currency if exc_meta else "USD"
 
-        tickers = seed_universe(exchange)
-        log.info("analysis_starting", run_id=run_id, exchange=exchange, tickers=len(tickers))
-        await _publish(run_id, {"type": "step_update", "step": "Market Status Check", "status": "complete"})
-        await _publish(run_id, {"type": "step_update", "step": "Data Collection", "status": "running"})
+    # ── Transaction 2: run the full pipeline, persist result ──────────────────
+    tickers = seed_universe(exchange)
+    log.info("analysis_starting", run_id=run_id, exchange=exchange, tickers=len(tickers))
+    await _publish(run_id, {"type": "step_update", "step": "Market Status Check", "status": "complete"})
+    await _publish(run_id, {"type": "step_update", "step": "Data Collection", "status": "running"})
+    async with AsyncSessionLocal() as db:
+        run = await db.get(AnalysisRun, run_id)
+        if not run:
+            log.error("analysis_run_not_found", run_id=run_id)
+            return
 
         try:
             await _publish(run_id, {"type": "step_update", "step": "Data Collection", "status": "complete"})
@@ -87,15 +92,19 @@ async def _execute_analysis(run_id: str, user_id: str, exchange: str) -> None:
             await _publish(run_id, {"type": "step_update", "step": "Fundamental Analysis", "status": "running"})
             await _publish(run_id, {"type": "step_update", "step": "Sentiment Analysis", "status": "running"})
             await _publish(run_id, {"type": "step_update", "step": "AI Prediction Engine", "status": "running"})
-            agent_result, meta = await run_analysis(
-                exchange,
-                tickers,
-                user_id=user_id,
-                risk_tolerance=risk_tolerance,
-                expertise_level=expertise_level,
-                provider_name=llm_provider,
-                model=llm_model,
-                user_api_key=user_api_key,
+            agent_result, meta = await asyncio.wait_for(
+                run_analysis(
+                    exchange,
+                    tickers,
+                    user_id=user_id,
+                    risk_tolerance=risk_tolerance,
+                    expertise_level=expertise_level,
+                    data_lookback_days=data_lookback_days,
+                    provider_name=llm_provider,
+                    model=llm_model,
+                    user_api_key=user_api_key,
+                ),
+                timeout=600.0,  # 10-minute hard ceiling
             )
 
             duration = (
@@ -182,9 +191,8 @@ async def _execute_analysis(run_id: str, user_id: str, exchange: str) -> None:
 @celery_app.task(
     name="app.tasks.analysis_tasks.run_analysis_task",
     bind=True,
-    max_retries=2,
-    default_retry_delay=60,
-    acks_late=True,
+    max_retries=0,
+    acks_late=False,
 )
 def run_analysis_task(self, *, run_id: str, user_id: str, exchange: str) -> None:
     """Celery entry-point: bridges sync Celery world to async pipeline."""
@@ -193,4 +201,4 @@ def run_analysis_task(self, *, run_id: str, user_id: str, exchange: str) -> None
         asyncio.run(_execute_analysis(run_id, user_id, exchange))
     except Exception as exc:  # noqa: BLE001
         log.error("celery_task_error", run_id=run_id, error=str(exc))
-        raise self.retry(exc=exc)
+        raise

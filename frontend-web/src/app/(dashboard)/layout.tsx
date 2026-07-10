@@ -6,13 +6,14 @@ import { MarketIndexBar } from '@/components/MarketIndexBar'
 import { useAuthStore } from '@/store/authStore'
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { accessToken } = useAuthStore()
+  const { accessToken, _hasHydrated } = useAuthStore()
   const router = useRouter()
 
   useEffect(() => {
-    if (!accessToken) router.replace('/login')
-  }, [accessToken, router])
+    if (_hasHydrated && !accessToken) router.replace('/login')
+  }, [accessToken, _hasHydrated, router])
 
+  if (!_hasHydrated) return null
   if (!accessToken) return null
 
   return (

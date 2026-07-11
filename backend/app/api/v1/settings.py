@@ -28,6 +28,7 @@ def _to_response(s: UserSettings) -> SettingsResponse:
         risk_tolerance=s.risk_tolerance,
         confidence_threshold=s.confidence_threshold,
         expertise_level=s.expertise_level,
+        data_lookback_days=s.data_lookback_days,
         notify_email=s.notify_email,
         notify_mobile_push=s.notify_mobile_push,
         notify_web_push=s.notify_web_push,
@@ -83,6 +84,7 @@ async def update_settings(
     s.risk_tolerance = payload.risk_tolerance
     s.confidence_threshold = payload.confidence_threshold
     s.expertise_level = payload.expertise_level
+    s.data_lookback_days = payload.data_lookback_days
     s.notify_email = payload.notify_email
     s.notify_mobile_push = payload.notify_mobile_push
     s.notify_web_push = payload.notify_web_push

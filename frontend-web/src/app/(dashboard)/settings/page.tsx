@@ -15,6 +15,15 @@ import { useSettings, useUpdateSettings } from '@/hooks/useSettings'
 import { useWebPush } from '@/hooks/useWebPush'
 import { SUPPORTED_EXCHANGES, LLM_PROVIDERS, LLMProviderName } from '@/types/api'
 
+const LOOKBACK_OPTIONS = [
+  { days: 1, label: '1 Day' },
+  { days: 5, label: '5 Days' },
+  { days: 30, label: '1 Month' },
+  { days: 90, label: '3 Months' },
+  { days: 180, label: '6 Months' },
+  { days: 365, label: '1 Year' },
+]
+
 const schema = z.object({
   schedule_time: z.string(),
   schedule_timezone: z.string(),
@@ -22,9 +31,12 @@ const schema = z.object({
   markets: z.array(z.string()).min(1, 'Select at least one market'),
   risk_tolerance: z.enum(['Conservative', 'Moderate', 'Aggressive']),
   confidence_threshold: z.number().min(0).max(100),
+  data_lookback_days: z.number().min(1).max(365),
   notify_email: z.boolean(),
-  notify_push: z.boolean(),
+  notify_mobile_push: z.boolean(),
   notify_web_push: z.boolean(),
+  notify_sms: z.boolean(),
+  phone_number: z.string().regex(/^\+[1-9]\d{6,14}$/, 'Must be E.164 format, e.g. +14155552671').or(z.literal('')).optional(),
   llm_provider: z.enum(['anthropic', 'openai', 'gemini', 'groq']),
   llm_model: z.string().min(1),
   llm_api_key: z.string().optional(),
@@ -54,9 +66,12 @@ export default function SettingsPage() {
       markets: ['NSE'],
       risk_tolerance: 'Moderate',
       confidence_threshold: 60,
+      data_lookback_days: 1,
       notify_email: true,
-      notify_push: true,
+      notify_mobile_push: true,
       notify_web_push: false,
+      notify_sms: false,
+      phone_number: '',
       llm_provider: 'anthropic',
       llm_model: 'claude-opus-4-8',
       llm_api_key: '',
@@ -66,9 +81,11 @@ export default function SettingsPage() {
   const markets = watch('markets')
   const scheduleEnabled = watch('schedule_enabled')
   const notifyEmail = watch('notify_email')
-  const notifyPush = watch('notify_push')
+  const notifyMobilePush = watch('notify_mobile_push')
   const notifyWebPush = watch('notify_web_push')
+  const notifySms = watch('notify_sms')
   const riskTolerance = watch('risk_tolerance')
+  const lookbackDays = watch('data_lookback_days')
   const selectedProvider = watch('llm_provider')
   const selectedModel = watch('llm_model')
 
@@ -76,7 +93,7 @@ export default function SettingsPage() {
     if (settings) {
       reset({
         ...settings,
-        notify_push: (settings as any).notify_mobile_push ?? settings.notify_push,
+        phone_number: settings.phone_number ?? '',
         llm_api_key: '',
       } as FormData)
     }
@@ -314,6 +331,26 @@ export default function SettingsPage() {
               {...register('confidence_threshold', { valueAsNumber: true })}
             />
           </div>
+          <div className="space-y-1.5">
+            <Label>Data Lookback Period</Label>
+            <p className="text-xs text-text-muted">How much historical data Claude uses per ticker. Shorter = faster analysis.</p>
+            <div className="flex flex-wrap gap-2">
+              {LOOKBACK_OPTIONS.map((opt) => (
+                <button
+                  key={opt.days}
+                  type="button"
+                  onClick={() => setValue('data_lookback_days', opt.days)}
+                  className={`px-3 py-1.5 rounded text-xs font-medium border transition-colors ${
+                    lookbackDays === opt.days
+                      ? 'bg-primary/10 border-primary text-primary'
+                      : 'border-border text-text-muted hover:text-text-primary'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </CardContent>
       </Card>
 
@@ -323,21 +360,41 @@ export default function SettingsPage() {
           <CardTitle className="text-base">Notifications</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          {(
-            [
-              { key: 'notify_email' as const, label: 'Email Notifications', desc: 'Receive analysis results via email', checked: notifyEmail },
-              { key: 'notify_push' as const, label: 'Mobile Push', desc: 'FCM push to mobile app', checked: notifyPush },
-              { key: 'notify_web_push' as const, label: 'Browser Push', desc: 'Web push notifications', checked: notifyWebPush },
-            ] as const
-          ).map(({ key, label, desc, checked }) => (
-            <div key={key} className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-text-primary">{label}</p>
-                <p className="text-xs text-text-muted">{desc}</p>
-              </div>
-              <Switch checked={checked} onCheckedChange={(v) => setValue(key, v)} />
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-text-primary">Email Notifications</p>
+              <p className="text-xs text-text-muted">Receive analysis results via email</p>
             </div>
-          ))}
+            <Switch checked={notifyEmail} onCheckedChange={(v) => setValue('notify_email', v)} />
+          </div>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-text-primary">Mobile Push</p>
+              <p className="text-xs text-text-muted">FCM push to mobile app</p>
+            </div>
+            <Switch checked={notifyMobilePush} onCheckedChange={(v) => setValue('notify_mobile_push', v)} />
+          </div>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-text-primary">SMS Notifications</p>
+              <p className="text-xs text-text-muted">Receive a text when analysis completes</p>
+            </div>
+            <Switch checked={notifySms} onCheckedChange={(v) => setValue('notify_sms', v)} />
+          </div>
+          {notifySms && (
+            <div className="space-y-1.5 pl-0">
+              <Label>Phone Number</Label>
+              <Input
+                type="tel"
+                placeholder="+14155552671"
+                {...register('phone_number')}
+              />
+              {errors.phone_number && (
+                <p className="text-xs text-danger">{errors.phone_number.message}</p>
+              )}
+              <p className="text-xs text-text-muted">E.164 format — include country code, e.g. +91 for India.</p>
+            </div>
+          )}
           {/* Web push subscribe button */}
           <div className="flex items-center justify-between pt-2 border-t border-border">
             <div>

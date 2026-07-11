@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useState, useCallback } from 'react'
 import { RefreshCw, Play, BarChart3 } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
@@ -20,8 +20,12 @@ export default function DashboardPage() {
   const [selectedExchange, setSelectedExchange] = useState<string>('NSE')
   const { data: analysis, isLoading, error } = useLatestAnalysis(selectedExchange)
   const [activeRunId, setActiveRunId] = useState<string | undefined>()
-  const { steps, reset } = useAnalysisPipeline(activeRunId)
   const qc = useQueryClient()
+  const onPipelineComplete = useCallback(() => {
+    qc.invalidateQueries({ queryKey: ['analysis'] })
+    setActiveRunId(undefined)
+  }, [qc])
+  const { steps, reset } = useAnalysisPipeline(activeRunId, onPipelineComplete)
 
   const { mutate: triggerAnalysis, isPending: isTriggering } = useMutation({
     mutationFn: () => apiClient.analysis.trigger(selectedExchange),

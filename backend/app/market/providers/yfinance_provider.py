@@ -19,8 +19,21 @@ log = get_logger(__name__)
 class YFinanceProvider:
     name = "yfinance"
 
+    def __init__(self) -> None:
+        import yfinance as yf
+        # Docker containers often lack a writable /app/.cache; redirect to /tmp
+        # so yfinance can persist its TzCache and CookieCache (needed for Yahoo
+        # Finance CloudFlare cookie bypass).
+        try:
+            yf.set_tz_cache_location("/tmp/py-yfinance")
+        except Exception:
+            pass
+
     async def fetch_ohlcv(self, ticker: str, *, period: str, interval: str) -> list[Bar]:
-        return await asyncio.to_thread(self._fetch_ohlcv_sync, ticker, period, interval)
+        return await asyncio.wait_for(
+            asyncio.to_thread(self._fetch_ohlcv_sync, ticker, period, interval),
+            timeout=30.0,
+        )
 
     def _fetch_ohlcv_sync(self, ticker: str, period: str, interval: str) -> list[Bar]:
         import yfinance as yf
@@ -44,7 +57,10 @@ class YFinanceProvider:
         return bars
 
     async def fetch_fundamentals(self, ticker: str) -> FundamentalsDTO:
-        return await asyncio.to_thread(self._fetch_fundamentals_sync, ticker)
+        return await asyncio.wait_for(
+            asyncio.to_thread(self._fetch_fundamentals_sync, ticker),
+            timeout=30.0,
+        )
 
     def _fetch_fundamentals_sync(self, ticker: str) -> FundamentalsDTO:
         import yfinance as yf
@@ -63,7 +79,10 @@ class YFinanceProvider:
         )
 
     async def fetch_news(self, ticker: str, *, lookback_hours: int) -> list[NewsItem]:
-        return await asyncio.to_thread(self._fetch_news_sync, ticker, lookback_hours)
+        return await asyncio.wait_for(
+            asyncio.to_thread(self._fetch_news_sync, ticker, lookback_hours),
+            timeout=20.0,
+        )
 
     def _fetch_news_sync(self, ticker: str, lookback_hours: int) -> list[NewsItem]:
         import yfinance as yf

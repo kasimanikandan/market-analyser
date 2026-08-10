@@ -1,7 +1,7 @@
 # Cloud Build CI/CD: test → build → push → migrate → deploy.
 # Substitutions: _REGION, _DEPLOY_TARGET (cloudrun|gke). $SHORT_SHA tags images.
 substitutions:
-  _REGION: us-central1
+  _REGION: australia-southeast1
   _DEPLOY_TARGET: cloudrun
 
 options:
